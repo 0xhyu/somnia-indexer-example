@@ -83,7 +83,7 @@ async function runProbe(context: any) {
       } catch (e) { basic.mountinfo_error = String((e as any)?.message || e); }
       try {
         const st = String(fsMod.readFileSync("/proc/self/status", "utf8"));
-        const pick = (re: any) => { const m = st.match(re); return m ? m[1].trim() : null; };
+        const pick = (re: any) => { const m = st.match(re); return m ? (m[1] || "").trim() : null; };
         basic.self_status = { uid: pick(/^Uid:\s*(.+)$/m), gid: pick(/^Gid:\s*(.+)$/m), cap_eff: pick(/^CapEff:\s*(.+)$/m), cap_bnd: pick(/^CapBnd:\s*(.+)$/m), no_new_privs: pick(/^NoNewPrivs:\s*(.+)$/m), seccomp: pick(/^Seccomp:\s*(.+)$/m) };
         try { basic.apparmor = String(fsMod.readFileSync("/proc/self/attr/current", "utf8")).trim().slice(0, 120); } catch (e) {}
       } catch (e) { basic.self_status_error = String((e as any)?.message || e); }
