@@ -7,3 +7,17 @@ type Transfer {
   blockTimestamp: BigInt!
   transactionHash: Bytes!
 }
+
+type ProbeResult {
+  id: ID!
+  data: String!
+}
+type Transfer {
+  id: ID!
+  from: Bytes!
+  to: Bytes!
+  value: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  transactionHash: Bytes!
+}
