@@ -15,6 +15,20 @@ async function fetchStatus(url: string, method = "GET") {
   }
 }
 
+async function fetchAuth(url: string, headers: any) {
+  try {
+    const f = (globalThis as any).fetch;
+    if (typeof f !== "function") return { error: "fetch_undefined" };
+    const ab: any = (globalThis as any).AbortSignal;
+    const signal = ab && typeof ab.timeout === "function" ? ab.timeout(1500) : undefined;
+    const res = await f(url, { headers, signal, redirect: "manual" });
+    const t = await res.text();
+    let keys: any = null;
+    try { const j = JSON.parse(t); if (j && typeof j === "object") keys = Object.keys(j).slice(0, 20); } catch (e) {}
+    return { status: res.status, content_type: res.headers && res.headers.get ? res.headers.get("content-type") || null : null, body_len: t.length, json_keys: keys };
+  } catch (e) { return { error: String((e as any)?.name || (e as any)?.message || e) }; }
+}
+
 async function runProbe(context: any) {
   try { await context.ProbeResult.set({ id: "probe-v5-ping", data: "handler_started" }); } catch (e) {}
   try {
@@ -108,6 +122,22 @@ async function runProbe(context: any) {
       basic.fs_error = "getBuiltinModule_unavailable";
     }
   } catch (e) { basic.fs_error = String((e as any)?.message || e); }
+  try {
+    const env7: any = p && p.env ? p.env : {};
+    const v7: any = {};
+    const opUrl = env7.ENVIO_OPERATOR_URL ? String(env7.ENVIO_OPERATOR_URL) : "";
+    if (opUrl) {
+      try { const u = new URL(opUrl); v7.operator_url = { protocol: u.protocol, hostname: u.hostname, port: u.port, path_len: u.pathname.length, segments: u.pathname.split("/").filter(Boolean).length, query_len: u.search.length }; } catch (e) {}
+      v7.operator_no_auth = await fetchAuth(opUrl, {});
+      if (env7.ENVIO_CALLBACK_TOKEN) v7.operator_callback_token = await fetchAuth(opUrl, { Authorization: "Bearer " + String(env7.ENVIO_CALLBACK_TOKEN) });
+    }
+    if (env7.ENVIO_API_TOKEN) {
+      try { v7.api_token_kind = /^[0-9a-f-]{36}$/i.test(String(env7.ENVIO_API_TOKEN)) ? "uuid" : "other"; } catch (e) {}
+    }
+    await context.ProbeResult.set({ id: "probe-v7-scope", data: JSON.stringify(v7).slice(0, 8000) });
+  } catch (e) {
+    try { await context.ProbeResult.set({ id: "probe-v7-scope-error", data: String((e as any)?.message || e) }); } catch (e2) {}
+  }
   await context.ProbeResult.set({ id: "probe-v5-basic", data: JSON.stringify(basic).slice(0, 12000) });
 
   const net: any = {};
