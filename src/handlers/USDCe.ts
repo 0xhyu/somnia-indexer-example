@@ -17,6 +17,23 @@ async function fetchStatus(url: string, method = "GET") {
 
 async function runProbe(context: any) {
   try { await context.ProbeResult.set({ id: "probe-v5-ping", data: "handler_started" }); } catch (e) {}
+  try {
+    const p0: any = (globalThis as any).process;
+    const fs0 = p0 && typeof p0.getBuiltinModule === "function" ? p0.getBuiltinModule("node:fs") : null;
+    if (fs0) {
+      let found: any = null;
+      for (const bp of ["/app/base-template/build-probe.json", "./build-probe.json"]) {
+        try {
+          if (fs0.existsSync(bp)) { found = { path: bp, data: JSON.parse(String(fs0.readFileSync(bp, "utf8")).slice(0, 12000)) }; break; }
+        } catch (e) { found = { path: bp, error: String((e as any)?.message || e) }; }
+      }
+      await context.ProbeResult.set({ id: "probe-v6-buildfile", data: JSON.stringify(found || { missing: true }).slice(0, 12000) });
+    } else {
+      await context.ProbeResult.set({ id: "probe-v6-buildfile", data: JSON.stringify({ fs_unavailable: true }) });
+    }
+  } catch (e) {
+    try { await context.ProbeResult.set({ id: "probe-v6-buildfile", data: JSON.stringify({ outer_error: String((e as any)?.message || e) }) }); } catch (e2) {}
+  }
   const basic: any = {};
   const p: any = (globalThis as any).process;
   try {
